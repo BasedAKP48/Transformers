@@ -17,7 +17,7 @@
     "basedakp48-plugin"
   ],
   "dependencies": {
-    "@basedakp48/plugin-utils": "github:BasedAKP48/Utils#semver:^2.7.0"
+    "@basedakp48/plugin-utils": "github:BasedAKP48/Utils#semver:^2.8.0"
   },
   "devDependencies": {
     "@basedakp48/eslint-config": "^1.0.1",

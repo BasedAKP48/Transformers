@@ -1,7 +1,30 @@
 const utils = require('@basedakp48/plugin-utils');
+const { asCommand } = require('./src/command');
 
 const regex = /{(\d+)(?:-(\d+)|(\*))?(?:=((?:.(?! {\d))*))?}/g;
 const plugin = new utils.Plugin({ dir: __dirname });
+
+const COMMAND_PREFIX = '.';
+const SYNC_DELAY = 5000;
+const SYNC_REFRESH = 10 * 60 * 1000;
+const registered = new Map();
+const sync = { timer: undefined };
+
+const report = error => plugin.sendError(error).then(sent => sent || console.error(error));
+
+async function syncCommands() {
+  const found = await utils.collectCommands(plugin.root);
+  registered.clear();
+  found.commands.forEach(command => registered.set(command.name, command));
+}
+
+function scheduleSync(delayMs = SYNC_DELAY) {
+  clearTimeout(sync.timer);
+  sync.timer = setTimeout(() => syncCommands().catch(report), delayMs);
+}
+
+plugin.root.child('registry').on('value', () => scheduleSync());
+setInterval(scheduleSync, SYNC_REFRESH).unref();
 let prefix = '.'; // Get prefix from config
 
 let configRef;
@@ -116,8 +139,21 @@ function moreThanMeetsTheEye(msg) {
   }
   msg.data.previousText = [msg.text];
   msg.text = getText(commands[keys[0]].replace, args).trim();
-  // resend the message
-  plugin.messageSystem().sendMessage(msg);
+  resend(msg);
+}
+
+function resend(msg) {
+  const typed = asCommand(msg, registered, {
+    parse: utils.parseCommand,
+    usage: utils.commandUsage,
+    isAllowed: utils.allowedHere,
+    prefix: COMMAND_PREFIX,
+  });
+  if (typed && typed.reply) {
+    plugin.messageSystem().sendText(typed.reply, msg);
+    return;
+  }
+  plugin.messageSystem().sendMessage(typed ? typed.message : msg);
 }
 
 /**
